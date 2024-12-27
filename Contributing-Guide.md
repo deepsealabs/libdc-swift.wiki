@@ -14,7 +14,7 @@
 
 1. **Clone the Repository**
 ```bash
-git clone https://github.com/your-username/LibDC-Swift.git
+git clone https://github.com/latishab/LibDC-Swift.git
 cd LibDC-Swift
 ```
 
