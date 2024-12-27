@@ -18,16 +18,7 @@ git clone https://github.com/your-username/LibDC-Swift.git
 cd LibDC-Swift
 ```
 
-2. **Install Dependencies**
-```bash
-# Install libdivecomputer
-brew install libdivecomputer
-
-# Install SwiftLint (optional but recommended)
-brew install swiftlint
-```
-
-3. **Open Project**
+2. **Open Project**
 ```bash
 open Package.swift
 ```
