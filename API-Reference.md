@@ -1,320 +1,385 @@
 # API Reference
 
+Core APIs and classes in LibDC-Swift.
+
 ## Core Classes
 
 ### CoreBluetoothManager
 
-Core class for BLE operations.
+Central manager for BLE operations.
 
 ```swift
-public class CoreBluetoothManager: NSObject, ObservableObject {
-    /// Shared instance
-    public static let shared = CoreBluetoothManager()
-    
-    /// Current connection state
-    @Published public var isPeripheralReady: Bool
-    
-    /// Connected device
-    @Published public var connectedDevice: CBPeripheral?
-    
-    /// List of discovered devices
-    @Published public var discoveredPeripherals: [CBPeripheral]
-    
-    /// Start scanning for devices
-    public func startScanning()
-    
-    /// Stop scanning
-    public func stopScanning()
-    
-    /// Connect to a device
-    /// - Parameter address: Device UUID string
-    /// - Returns: Success status
-    public func connectToDevice(_ address: String) -> Bool
-    
-    /// Close current connection
-    public func close()
-}
+public class CoreBluetoothManager: ObservableObject
+```
+
+#### Properties
+
+```swift
+@Published public var discoveredPeripherals: [CBPeripheral]
+@Published public var isScanning: Bool
+@Published public var isRetrievingLogs: Bool
+@Published public var connectedDevice: CBPeripheral?
+```
+
+#### Methods
+
+```swift
+// Start scanning for BLE devices
+func startScanning(omitUnsupportedPeripherals: Bool = true)
+
+// Stop scanning
+func stopScanning()
+
+// Connect to device
+func connectToDevice(_ address: String) -> Bool
+
+// Disconnect and cleanup
+func close(clearDevicePtr: Bool = false)
 ```
 
 ### DiveLogRetriever
 
-Handles dive log download and processing.
+Handles dive log download from connected devices.
 
 ```swift
-public class DiveLogRetriever {
-    /// Retrieve dive logs from a device
-    /// - Parameters:
-    ///   - devicePtr: Pointer to device data
-    ///   - deviceName: Name of the device
-    ///   - viewModel: View model for updates
-    ///   - onProgress: Progress callback
-    ///   - completion: Completion handler
-    public static func retrieveDiveLogs(
-        from devicePtr: UnsafeMutablePointer<device_data_t>,
-        deviceName: String,
-        viewModel: DiveDataViewModel,
-        onProgress: ((Int, Int) -> Void)?,
-        completion: @escaping (Bool) -> Void
-    )
-}
+public class DiveLogRetriever
 ```
 
-### GenericParser
-
-Parses dive data from various devices.
+#### Main Method
 
 ```swift
-public class GenericParser {
-    /// Parse dive data from raw bytes
-    /// - Parameters:
-    ///   - family: Device family
-    ///   - model: Device model
-    ///   - diveNumber: Dive number
-    ///   - diveData: Raw dive data
-    ///   - dataSize: Size of data
-    /// - Returns: Parsed dive data
-    public static func parseDiveData(
-        family: DeviceFamily,
-        model: UInt32,
-        diveNumber: Int,
-        diveData: UnsafePointer<UInt8>,
-        dataSize: Int
-    ) throws -> DiveData
-}
+static func retrieveDiveLogs(
+    from devicePtr: UnsafeMutablePointer<device_data_t>,
+    device: CBPeripheral,
+    viewModel: DiveDataViewModel,
+    bluetoothManager: CoreBluetoothManager,
+    onProgress: @escaping (Int, Int) -> Void,
+    completion: @escaping (Bool) -> Void
+)
+```
+
+**Parameters**:
+- `devicePtr` - Pointer to libdivecomputer device
+- `device` - Connected CBPeripheral
+- `viewModel` - View model to store dive data
+- `bluetoothManager` - BLE manager instance
+- `onProgress` - Callback for progress (current, total)
+- `completion` - Callback when done (success)
+
+### DiveDataViewModel
+
+View model for managing dive data.
+
+```swift
+public class DiveDataViewModel: ObservableObject
+```
+
+#### Properties
+
+```swift
+@Published public var dives: [DiveData]
+@Published public var progress: DownloadProgress
+@Published public var status: String
+```
+
+#### Methods
+
+```swift
+// Get stored fingerprint for device
+func getFingerprint(forDeviceType: String, serial: String) -> Data?
+
+// Save fingerprint after successful download
+func saveFingerprint(_ fingerprint: Data, deviceType: String, serial: String)
+
+// Get last sync timestamp
+func getFingerprintInfo(forDeviceType: String, serial: String) -> Date?
+
+// Update progress
+func updateProgress(_ progress: DownloadProgress)
+func updateProgress(count: Int)
 ```
 
 ## Data Models
 
 ### DiveData
 
-Represents a complete dive record.
+Complete dive information.
 
 ```swift
 public struct DiveData: Identifiable {
-    /// Unique identifier
     public let id: UUID
-    
-    /// Dive number
     public let number: Int
-    
-    /// Date and time of dive
     public let datetime: Date
-    
-    /// Maximum depth reached (meters)
-    public var maxDepth: Double
-    
-    /// Total dive time (seconds)
-    public var divetime: TimeInterval
-    
-    /// Water temperature (Celsius)
-    public var temperature: Double
-    
-    /// Detailed dive profile
+
+    // Depth data
+    public var maxDepth: Double      // Maximum depth (meters)
+    public var avgDepth: Double      // Time-weighted average depth
+    public var divetime: TimeInterval // Total dive time (seconds)
+
+    // Temperature data
+    public var temperature: Double           // Minimum temperature
+    public var surfaceTemperature: Double?
+    public var minTemperature: Double?
+    public var maxTemperature: Double?
+
+    // Profile and tanks
     public var profile: [DiveProfilePoint]
-    
-    /// Tank pressure readings
     public var tankPressure: [Double]
-    
-    /// Current gas mix index
-    public var gasMix: Int?
-    
-    /// Tank information
     public var tanks: [Tank]?
+
+    // Gas and deco
+    public var gasMix: Int?
+    public var gasMixCount: Int?
+    public var diveMode: DiveMode?
+    public var decoModel: DecoModel?
+    public var decoStop: DecoStop?
+
+    // Environment
+    public var salinity: Double?
+    public var atmospheric: Double?
+    public var location: Location?
+
+    // Sensors
+    public var rbt: UInt32?              // Remaining bottom time
+    public var heartbeat: UInt32?        // Heart rate
+    public var bearing: UInt32?          // Compass heading
+    public var setpoint: Double?         // CCR setpoint
+    public var ppo2Readings: [(sensor: UInt32, value: Double)]
+    public var cns: Double?              // CNS percentage
 }
 ```
 
 ### DiveProfilePoint
 
-Individual point in dive profile.
+Single point in dive profile.
 
 ```swift
 public struct DiveProfilePoint {
-    /// Time from start of dive
-    public let time: TimeInterval
-    
-    /// Current depth
-    public let depth: Double
-    
-    /// Temperature at this point
-    public let temperature: Double?
-    
-    /// Tank pressure
-    public let pressure: Double?
-    
-    /// Gas partial pressures
-    public let po2: Double?
-    public let pn2: Double?
-    public let phe: Double?
+    public let time: TimeInterval    // Seconds since dive start
+    public let depth: Double         // Depth in meters
+    public let temperature: Double?  // Temperature in Celsius
+    public let pressure: Double?     // Tank pressure in bar
+    public let po2: Double?         // Partial pressure O2
+    public let events: [DiveEvent]  // Events at this point
 }
 ```
 
-## View Models
+### DiveEvent
 
-### DiveDataViewModel
-
-Manages dive data and download state.
+Events during dive.
 
 ```swift
-public class DiveDataViewModel: ObservableObject {
-    /// Retrieved dives
-    @Published public var dives: [DiveData]
-    
-    /// Current status message
-    @Published public var status: String
-    
-    /// Download progress
-    @Published public var progress: DownloadProgress
-    
-    /// Last dive fingerprint
-    @Published public var lastFingerprint: Data?
-    
-    /// Clear all data
-    public func clear()
-    
-    /// Save fingerprint
-    public func saveFingerprint(_ fingerprint: Data)
-    
-    /// Update progress
-    public func updateProgress(current: Int)
+public enum DiveEvent {
+    case ascent              // Ascent rate warning
+    case violation           // Deco violation
+    case decoStop           // Deco stop required
+    case gasChange          // Gas change
+    case bookmark           // User bookmark/marker
+    case safetyStop(Bool)   // Safety stop (mandatory?)
+    case ceiling            // Ceiling violation
+    case po2                // PPO2 warning
+    case deepStop           // Deep stop
 }
 ```
 
-## Protocols
+### DeviceConfiguration
 
-### DeviceProtocol
-
-Protocol for dive computer devices.
+Device-specific configuration.
 
 ```swift
-public protocol DeviceProtocol {
-    /// Device family
-    var family: DeviceFamily { get }
-    
-    /// Device model
-    var model: UInt32 { get }
-    
-    /// Connect to device
-    func connect() async throws
-    
-    /// Disconnect from device
-    func disconnect()
-    
-    /// Retrieve dive logs
-    func retrieveLogs() async throws -> [DiveData]
+public class DeviceConfiguration
+```
+
+#### Methods
+
+```swift
+// Open BLE device connection
+static func openBLEDevice(name: String, deviceAddress: String) -> Bool
+
+// Get device display name
+static func getDeviceDisplayName(from name: String) -> String
+
+// Check if device is supported
+static func fromName(_ name: String) -> DeviceConfiguration?
+```
+
+#### Supported Models
+
+```swift
+static let supportedModels: [DeviceConfiguration]
+```
+
+## Parser
+
+### GenericParser
+
+Parses raw dive data.
+
+```swift
+public class GenericParser
+```
+
+#### Main Method
+
+```swift
+static func parse(
+    family: dc_family_t,
+    model: UInt32,
+    diveNumber: Int,
+    diveData: UnsafePointer<UInt8>,
+    dataSize: Int
+) throws -> DiveData
+```
+
+**Returns**: Parsed `DiveData` with all fields populated
+
+**Throws**: `ParserError` if parsing fails
+
+## Fingerprint Storage
+
+### DeviceFingerprintStorage
+
+Manages fingerprint persistence.
+
+```swift
+public class DeviceFingerprintStorage
+```
+
+#### Methods
+
+```swift
+// Get fingerprint for device
+func getFingerprint(forDeviceType: String, serial: String) -> DeviceFingerprint?
+
+// Save new fingerprint
+func saveFingerprint(_ fingerprint: Data, deviceType: String, serial: String)
+
+// Get all stored fingerprints
+func loadFingerprints() -> [DeviceFingerprint]
+```
+
+### DeviceFingerprint
+
+Fingerprint data structure.
+
+```swift
+public struct DeviceFingerprint: Codable {
+    public let id: UUID
+    public let deviceType: String
+    public let serial: String
+    public let fingerprint: Data
+    public let timestamp: Date
 }
 ```
 
-## Enumerations
+## Constants
 
-### DeviceFamily
-
-Supported device families.
+### Dive Modes
 
 ```swift
-public enum DeviceFamily: String, Codable {
-    case shearwaterPredator
-    case shearwaterPetrel
-    case suuntoEonSteel
-    
-    var asDCFamily: dc_family_t {
-        switch self {
-        case .shearwaterPredator: 
-            return DC_FAMILY_SHEARWATER_PREDATOR
-        case .shearwaterPetrel: 
-            return DC_FAMILY_SHEARWATER_PETREL
-        case .suuntoEonSteel: 
-            return DC_FAMILY_SUUNTO_EONSTEEL
-        }
-    }
-}
+DC_DIVEMODE_FREEDIVE    // Freediving mode
+DC_DIVEMODE_GAUGE       // Gauge mode (no deco)
+DC_DIVEMODE_OC          // Open circuit
+DC_DIVEMODE_CCR         // Closed circuit rebreather
+DC_DIVEMODE_SCR         // Semi-closed rebreather
 ```
 
-### DownloadProgress
-
-Download progress states.
+### Deco Models
 
 ```swift
-public enum DownloadProgress: Equatable {
-    case idle
-    case inProgress(current: Int)
-    case completed
-    case error(String)
-    case cancelled
-}
+DC_DECOMODEL_NONE       // No deco tracking
+DC_DECOMODEL_BUHLMANN   // Bühlmann algorithm
+DC_DECOMODEL_VPM        // VPM-B
+DC_DECOMODEL_RGBM       // RGBM
+DC_DECOMODEL_DCIEM      // DCIEM
 ```
 
-## Extensions
+## Error Handling
 
-### Data Extensions
+### Common Status Codes
 
 ```swift
-extension Data {
-    /// Hex string representation
-    var hexString: String {
-        map { String(format: "%02hhx", $0) }.joined()
-    }
-    
-    /// Find complete HDLC frame
-    func findCompleteFrame() -> Data?
-}
+DC_STATUS_SUCCESS       // Operation successful
+DC_STATUS_DONE          // Enumeration complete
+DC_STATUS_UNSUPPORTED   // Feature not supported
+DC_STATUS_INVALIDARGS   // Invalid arguments
+DC_STATUS_NOMEMORY      // Out of memory
+DC_STATUS_PROTOCOL      // Protocol error
+DC_STATUS_TIMEOUT       // Operation timed out
+DC_STATUS_IO            // I/O error
 ```
 
-## Example Usage
+## Usage Examples
 
-### Basic Device Connection
-
-```swift
-let manager = CoreBluetoothManager.shared
-manager.startScanning()
-
-// Handle discovered devices
-manager.$discoveredPeripherals
-    .sink { peripherals in
-        for peripheral in peripherals {
-            if peripheral.name?.contains("EON") == true {
-                _ = manager.connectToDevice(
-                    peripheral.identifier.uuidString
-                )
-            }
-        }
-    }
-    .store(in: &cancellables)
-```
-
-### Retrieve Dive Logs
+### Full Download Flow
 
 ```swift
+// 1. Initialize
+let bleManager = CoreBluetoothManager.shared
 let viewModel = DiveDataViewModel()
+
+// 2. Scan and connect
+bleManager.startScanning()
+// ... user selects device ...
+let connected = DeviceConfiguration.openBLEDevice(
+    name: deviceName,
+    deviceAddress: deviceUUID
+)
+
+// 3. Download with progress
+guard let devicePtr = bleManager.openedDeviceDataPtr else { return }
 
 DiveLogRetriever.retrieveDiveLogs(
     from: devicePtr,
-    deviceName: "EON Steel",
+    device: peripheral,
     viewModel: viewModel,
+    bluetoothManager: bleManager,
     onProgress: { current, total in
-        print("Progress: \(current)/\(total)")
+        print("Progress: \(current+1)/\(total)")
+    },
+    completion: { success in
+        if success {
+            for dive in viewModel.dives {
+                print("Dive \(dive.number): \(dive.maxDepth)m")
+            }
+        }
     }
-) { success in
-    if success {
-        print("Retrieved \(viewModel.dives.count) dives")
-    }
+)
+```
+
+### Check for New Dives
+
+```swift
+// Check fingerprint before download
+if let lastFingerprint = viewModel.getFingerprint(
+    forDeviceType: "Peregrine TX",
+    serial: "12345"
+) {
+    print("Last synced: \(viewModel.getFingerprintInfo(...))")
+    // Will only download new dives
 }
 ```
 
-### Parse Dive Data
+### Access Profile Data
 
 ```swift
-do {
-    let dive = try GenericParser.parseDiveData(
-        family: .suuntoEonSteel,
-        model: SuuntoModel.eonSteel,
-        diveNumber: 1,
-        diveData: dataPtr,
-        dataSize: size
-    )
-    
-    print("Dive depth: \(dive.maxDepth)m")
-    print("Duration: \(dive.divetime) seconds")
-} catch {
-    print("Parse error: \(error)")
+for dive in viewModel.dives {
+    for point in dive.profile {
+        print("\(point.time)s: \(point.depth)m @ \(point.temperature ?? 0)°C")
+
+        // Check events at this point
+        for event in point.events {
+            switch event {
+            case .bookmark:
+                print("  📌 Bookmark")
+            case .gasChange:
+                print("  🫁 Gas change")
+            case .decoStop:
+                print("  ⚠️ Deco stop")
+            default:
+                break
+            }
+        }
+    }
 }
 ```

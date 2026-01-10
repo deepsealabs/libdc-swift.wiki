@@ -1,81 +1,52 @@
-# Welcome to LibDC-Swift
+# LibDC-Swift
 
-LibDC-Swift is a comprehensive Swift framework that bridges iOS and macOS applications with dive computers using Bluetooth Low Energy (BLE). Built on top of libdivecomputer, it provides a modern, Swift-native approach to dive computer communication and data retrieval.
+A modern Swift wrapper for libdivecomputer that enables communication with dive computers via Bluetooth Low Energy (BLE).
 
-## Navigation
+## Overview
 
-### Getting Started
-- [Installation Guide](Installation)
-- [Architecture Overview](Architecture)
-- [Basic Usage Guide](Usage-Guide)
+LibDC-Swift provides:
+- **BLE Communication** - Wireless dive computer connectivity
+- **Data Parsing** - Extract dive profiles, tank info, and sensor data
+- **Cross-Platform** - macOS, iOS, visionOS support
+- **Device Fingerprinting** - Download only new dives
+- **Real-Time Progress** - Track download status with live activities
 
-### Core Topics
-- [Device Support](Device-Support)
-- [Data Handling](Data-Handling)
-- [BLE Communication](BLE-Communication)
-- [Error Handling](Error-Handling)
+## Quick Links
 
-### Development
-- [Contributing Guidelines](Contributing)
-- [API Reference](API-Reference)
+- [Quick Start](Quick-Start) - Get up and running in minutes
+- [Supported Devices](Supported-Devices) - Compatible dive computers
+- [Features](Features) - Complete feature list
+- [Troubleshooting](Troubleshooting) - Common issues and solutions
+- [API Reference](API-Reference) - Core APIs and usage
 
-## Core Features
+## Key Features
 
-### Device Communication
-- Robust BLE device scanning and connection management
-- Support for multiple dive computer families (Suunto, Shearwater)
-- Efficient data transfer with error recovery
+### Dive Data Extraction
+- Depth profile (time-weighted average depth)
+- Temperature (min/max/surface)
+- Tank pressure and gas mixes
+- Decompression data (stops, NDL, TTS)
+- Sensor data (PPO2, CNS, heart rate)
+- GPS location (if available)
 
-### Data Management
-- Comprehensive dive log retrieval and parsing
-- Fingerprint-based incremental updates
-- Detailed dive profile analysis
-- Progress tracking and status reporting
+### BLE Transport
+- Packet-boundary preservation for SLIP framing
+- Compatible with all BLE dive computers in libdivecomputer
+- Automatic connection management
 
-### Developer Experience
-- Swift-native APIs
-- Comprehensive error handling
-- Built-in logging system
-- Clear documentation and examples
+### Smart Downloads
+- Fingerprint-based incremental downloads
+- Only fetch new dives since last sync
+- Persistent fingerprint storage
 
-## Recent Updates
+## Requirements
 
-### Version 1.0.0 (December 2024)
-- Initial public release
-- Support for Suunto EON series and Shearwater dive computers
-- Comprehensive BLE management system
-- Basic dive log retrieval and parsing
-
-### Coming Soon
-- Enhanced profile visualization
-- Additional device support
-- Local storage implementation
-- Export functionality
-
-## Quick Start
-
-```swift
-import LibDCSwift
-
-// Initialize BLE Manager
-let manager = CoreBluetoothManager.shared
-manager.startScanning()
-
-// Connect to device
-if let device = manager.discoveredPeripherals.first {
-    let success = DeviceConfiguration.openBLEDevice(
-        name: device.name ?? "",
-        deviceAddress: device.identifier.uuidString
-    )
-}
-```
-
-## Support
-
-For issues, feature requests, or contributions:
-- [GitHub Issues](your-repo-url/issues)
-- [Pull Requests](your-repo-url/pulls)
+- **macOS**: 12.0+
+- **iOS**: 15.0+
+- **visionOS**: 1.0+
+- **Xcode**: 15.0+
+- **Swift**: 5.9+
 
 ## License
 
-LibDC-Swift is available under the GNU Lesser General Public License v2.1. See the [LICENSE](LICENSE) file for more info.
+GNU Lesser General Public License v2.1 (LGPL-2.1)
